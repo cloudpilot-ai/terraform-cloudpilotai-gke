@@ -35,6 +35,8 @@ resource "cloudpilotai_workload_autoscaler" "this" {
   enable_node_agent = var.wa_enable_node_agent
 
   enable_new_workloads_proactive_update         = var.wa_enable_new_workloads_proactive_update
+  max_recommendation_concurrency                = var.wa_max_recommendation_concurrency
+  recommendation_failure_grace_hours            = var.wa_recommendation_failure_grace_hours
   limiter_quota_per_window                      = var.wa_limiter_quota_per_window
   limiter_burst                                 = var.wa_limiter_burst
   limiter_window_seconds                        = var.wa_limiter_window_seconds

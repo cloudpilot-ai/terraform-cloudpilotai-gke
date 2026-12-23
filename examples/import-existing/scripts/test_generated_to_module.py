@@ -9,6 +9,72 @@ import generated_to_module
 
 
 class GeneratedToModuleTest(unittest.TestCase):
+    def convert_wa(self, body):
+        return generated_to_module.build_module_file("", body, "../..")
+
+    def test_wa_controls_and_policy_fields_survive_import(self):
+        output = self.convert_wa('''
+  max_recommendation_concurrency = null
+  recommendation_failure_grace_hours = 0
+  autoscaling_policies = [{
+    name = "example"
+    recommendation_policy_name = "steady"
+    startup_boost_enabled = true
+    startup_boost_multiplier_cpu = "3"
+    startup_boost_recommendation_policy_name = "startup"
+    target_refs = [{
+      uid = "example-uid"
+      label_selector = {
+        match_labels = {
+          startup_boost_multiplier_cpu = "label"
+        }
+      }
+    }]
+    recommendation_schedules = [{
+      name = "peak"
+      schedule = "TZ=UTC 0 9 * * *"
+      duration = "2h"
+      use_relative_history_data = false
+    }]
+  }, {
+    name = "disabled"
+    startup_boost_enabled = false
+    startup_boost_multiplier_memory = "2"
+  }]
+  enable_proactive = [{ cpu_hpa_states = ["compatible"] }]
+  disable_proactive = [{ memory_hpa_states = ["paused"] }]
+''')
+        for field in (
+            "wa_max_recommendation_concurrency = null",
+            "wa_recommendation_failure_grace_hours = 0",
+            'startup_boost_recommendation_policy_name = "startup"',
+            'uid = "example-uid"', 'startup_boost_multiplier_cpu = "label"',
+            'schedule = "TZ=UTC 0 9 * * *"', "use_relative_history_data = false",
+            'cpu_hpa_states = ["compatible"]', 'memory_hpa_states = ["paused"]',
+            "startup_boost_enabled = false",
+        ):
+            self.assertIn(field, output)
+        self.assertNotIn('startup_boost_multiplier_cpu = "3"', output)
+        self.assertNotIn("startup_boost_multiplier_memory", output)
+
+    def test_enabled_startup_without_a_policy_stops_conversion(self):
+        for reference in ("null", '""', '"  "'):
+            with self.subTest(reference=reference):
+                with self.assertRaisesRegex(ValueError, "startup_boost_recommendation_policy_name"):
+                    self.convert_wa('''
+  autoscaling_policies = [
+    {
+      startup_boost_enabled = true
+      startup_boost_recommendation_policy_name = "startup"
+    },
+    {
+      startup_boost_enabled = true
+      startup_boost_recommendation_policy_name = REFERENCE
+      startup_boost_multiplier_cpu = "3"
+    }
+  ]
+'''.replace("REFERENCE", reference))
+
     def test_build_module_file_with_cluster_managed_node_autoscaler_and_wa(self) -> None:
         cluster_body = """
   cluster_id = "cluster-1"

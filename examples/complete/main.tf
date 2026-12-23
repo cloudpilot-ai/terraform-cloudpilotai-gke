@@ -4,7 +4,7 @@ terraform {
   required_providers {
     cloudpilotai = {
       source  = "cloudpilot-ai/cloudpilotai"
-      version = ">= 0.7.0"
+      version = ">= 0.8.0"
     }
   }
 }
@@ -29,6 +29,9 @@ module "cloudpilotai_gke" {
   enable_upgrade             = true
   enable_rebalance           = true
   enable_workload_autoscaler = true
+
+  wa_max_recommendation_concurrency     = 5
+  wa_recommendation_failure_grace_hours = 12
 
   cluster_setting = {
     enable_node_repair  = true
@@ -104,16 +107,31 @@ module "cloudpilotai_gke" {
       jvm_max_heap_xms      = "2Gi"
       jvm_min_heap_xmx      = "256Mi"
       jvm_max_heap_xmx      = "4Gi"
+    },
+    {
+      name                  = "startup"
+      strategy_type         = "percentile"
+      percentile_cpu        = 99
+      percentile_memory     = 99
+      history_window_cpu    = "24h"
+      history_window_memory = "24h"
+      evaluation_period     = "1h"
+      buffer_cpu            = "25%"
     }
   ]
 
   autoscaling_policies = [
     {
-      name                       = "readonly"
-      enable                     = false
-      recommendation_policy_name = "balanced"
-      priority                   = 0
-      on_policy_removal          = "off"
+      name                                     = "readonly"
+      enable                                   = false
+      recommendation_policy_name               = "balanced"
+      priority                                 = 0
+      on_policy_removal                        = "off"
+      startup_boost_enabled                    = true
+      startup_boost_recommendation_policy_name = "startup"
+      startup_boost_update_resources           = ["cpu"]
+      startup_boost_min_boost_duration         = "5m"
+      startup_boost_min_ready_duration         = "30s"
       target_refs = [
         {
           api_version = "apps/v1"

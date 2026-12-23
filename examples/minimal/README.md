@@ -2,7 +2,7 @@
 
 This example uses the published `cloudpilot-ai/gke/cloudpilotai` module to install and manage CloudPilot on a real GKE cluster.
 
-Module v0.3.0 requires provider v0.7.0 or later. These versions are pending release; prerelease testing requires a local module source and provider build instead of the published registry versions.
+This checkout targets provider v0.8.0. Until that release is published, use a local module source and the matching local provider build. Older providers cannot accept the new resource arguments even when their values are null.
 
 It creates:
 

@@ -253,6 +253,34 @@ variable "wa_enable_new_workloads_proactive_update" {
   default     = false
 }
 
+variable "wa_max_recommendation_concurrency" {
+  description = "Maximum concurrent Workload Autoscaler recommendation evaluations. Null leaves the server setting unmanaged."
+  type        = number
+  default     = null
+
+  validation {
+    condition = var.wa_max_recommendation_concurrency == null ? true : (
+      floor(var.wa_max_recommendation_concurrency) == var.wa_max_recommendation_concurrency &&
+      var.wa_max_recommendation_concurrency >= 1 && var.wa_max_recommendation_concurrency <= 25
+    )
+    error_message = "wa_max_recommendation_concurrency must be an integer from 1 to 25."
+  }
+}
+
+variable "wa_recommendation_failure_grace_hours" {
+  description = "Hours to reuse the last valid recommendation after query failures. Zero disables reuse. Null leaves the server setting unmanaged."
+  type        = number
+  default     = null
+
+  validation {
+    condition = var.wa_recommendation_failure_grace_hours == null ? true : (
+      floor(var.wa_recommendation_failure_grace_hours) == var.wa_recommendation_failure_grace_hours &&
+      var.wa_recommendation_failure_grace_hours >= 0 && var.wa_recommendation_failure_grace_hours <= 72
+    )
+    error_message = "wa_recommendation_failure_grace_hours must be an integer from 0 to 72."
+  }
+}
+
 variable "wa_limiter_quota_per_window" {
   description = "Workload Autoscaler limiter quota per window."
   type        = number
@@ -331,10 +359,13 @@ variable "autoscaling_policies" {
       update_resources, drift_threshold_cpu, drift_threshold_memory,
       on_policy_removal, startup_boost_enabled, startup_boost_recommendation_policy_name,
       startup_boost_update_resources, startup_boost_min_boost_duration,
-      startup_boost_min_ready_duration, startup_boost_multiplier_cpu,
-      startup_boost_multiplier_memory, disable_runtime_optimization,
-      target_refs.label_selector, in_place_fallback_default_policy,
-      in_place_fallback_reason_policies (all Optional)
+      startup_boost_min_ready_duration, disable_runtime_optimization,
+      target_refs.uid, target_refs.label_selector, in_place_fallback_default_policy,
+      in_place_fallback_reason_policies, recommendation_schedules (all Optional)
+    - Each recommendation_schedules rule has a name, schedule, duration and
+      optional recommendation_policy_name and use_relative_history_data.
+    - Enabled startup boost requires a separate startup_boost_recommendation_policy_name.
+      The provider ignores deprecated startup_boost_multiplier_cpu and startup_boost_multiplier_memory.
   EOT
   type        = any
   default     = []
@@ -349,7 +380,8 @@ variable "enable_proactive" {
     List of workload filter objects to enable proactive optimization. Each object supports:
     - namespaces, workload_kinds, workload_name, workload_state,
       autoscaling_policy_names, optimization_states, disable_proactive_update,
-      recommendation_policy_names, runtime_languages, optimized, startup_boost_enabled (all Optional)
+      recommendation_policy_names, runtime_languages, optimized, startup_boost_enabled,
+      cpu_hpa_states, memory_hpa_states (all Optional)
   EOT
   type        = any
   default     = []
@@ -360,7 +392,8 @@ variable "disable_proactive" {
     List of workload filter objects to disable proactive optimization. Each object supports:
     - namespaces, workload_kinds, workload_name, workload_state,
       autoscaling_policy_names, optimization_states, disable_proactive_update,
-      recommendation_policy_names, runtime_languages, optimized, startup_boost_enabled (all Optional)
+      recommendation_policy_names, runtime_languages, optimized, startup_boost_enabled,
+      cpu_hpa_states, memory_hpa_states (all Optional)
   EOT
   type        = any
   default     = []

@@ -102,6 +102,8 @@ Run the migration script:
 python3 scripts/generated_to_module.py --input generated.tf
 ```
 
+The converter removes deprecated startup multipliers. If a policy enables startup boost without a dedicated recommendation policy, migrate it and regenerate the import configuration first. The converter will stop before writing either output file in this case.
+
 By default it writes:
 
 - `module.generated.tf`
@@ -126,12 +128,14 @@ What the script does:
 - maps Workload Autoscaler settings into module inputs like:
   - `wa_storage_class`
   - `wa_enable_node_agent`
+  - `wa_max_recommendation_concurrency`
+  - `wa_recommendation_failure_grace_hours`
 - wires `cluster_id` through `var.cluster_id`
 - preserves the discovered `cluster_name` and `region` directly from `generated.tf`
 - leaves `project_id`, `cluster_uid`, `cluster_location`, and `kubeconfig` as optional commented follow-up inputs instead of forcing them for the initial import
 - relies on provider-side GKE auto-discovery for later kubeconfig generation when the cluster already exposes enough node networking metadata
 
-Module v0.3.0 and provider v0.7.0 are pending release. Before release, use `--module-source /path/to/terraform-cloudpilotai-gke` and a local provider build. The added settings require the unreleased provider changes in [PR #44](https://github.com/cloudpilot-ai/terraform-provider-cloudpilotai/pull/44), targeting server v1.36.4. The converter preserves explicit null values instead of changing null commands to empty strings. When refactoring imported objects into module templates, explicit null values on an object override template values and remain unmanaged by the provider.
+This checkout targets provider v0.8.0. Until that release is published, use a local module source and the matching local provider build. Older providers cannot accept the new resource arguments even when their values are null. The converter preserves explicit null values instead of changing null commands to empty strings. When refactoring imported objects into module templates, explicit null values on an object override template values and remain unmanaged by the provider.
 
 If you are testing a local checkout instead of the published module, override the source explicitly:
 
