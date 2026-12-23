@@ -20,11 +20,44 @@ Terraform module for deploying [CloudPilot AI](https://cloudpilot.ai/) on Google
 - `gcloud` CLI configured for the target GKE cluster
 - `kubectl` available for cluster-side install flows
 - A CloudPilot AI API key
-- `cloudpilot-ai/cloudpilotai` provider >= 0.7.0 (planned release)
+- `cloudpilot-ai/cloudpilotai` provider >= 0.8.0
+
+This checkout targets provider v0.8.0. Until that release is published, use a local module source and the matching local provider build. Older providers cannot accept the new resource arguments even when their values are null.
+
+## Workload Autoscaler upgrade
+
+Use provider v0.8.0 or later with a server and controller that support the new settings. Update the Workload Autoscaler CRDs before upgrading the controller. This module passes settings to the provider and does not update installed CRDs.
+
+For each policy with `startup_boost_enabled = true`, set `startup_boost_recommendation_policy_name` to a dedicated policy different from the steady and scheduled policies. The deprecated `startup_boost_multiplier_cpu` and `startup_boost_multiplier_memory` inputs are accepted for migration. The provider ignores them and never applies them on top of a policy. If an enabled boost relies only on multipliers, migrate it before upgrading. Review a fresh plan after removing the obsolete keys.
+
+| Input | Behavior |
+| --- | --- |
+| `wa_max_recommendation_concurrency` | Integer from 1 to 25. The default `null` leaves the server setting unmanaged. |
+| `wa_recommendation_failure_grace_hours` | Integer from 0 to 72. Zero disables reuse after query failures. The default `null` leaves the setting unmanaged. |
+| `autoscaling_policies[].recommendation_schedules` | Ordered rules with `name`, a five-field cron `schedule` with an explicit time zone, and a positive `duration`. Optionally set `recommendation_policy_name` and `use_relative_history_data`. Later matching rules take precedence. |
+| `autoscaling_policies[].target_refs[].uid` | Optional workload UID for a specific target. |
+| `enable_proactive[]`, `disable_proactive[]` | Filter CPU and memory independently with `cpu_hpa_states` and `memory_hpa_states`. Allowed states are `compatible`, `paused`, `none`, and `unknown`. |
+
+For example, a policy can change its steady recommendation during a peak period without changing startup behavior. The named policies must exist or be managed in the same configuration.
+
+```hcl
+autoscaling_policies = [{
+  name                                     = "example-app"
+  recommendation_policy_name               = "steady"
+  startup_boost_enabled                    = true
+  startup_boost_recommendation_policy_name = "startup"
+  startup_boost_update_resources           = ["cpu"]
+  recommendation_schedules = [{
+    name                       = "morning"
+    schedule                   = "TZ=UTC 0 9 * * 1-5"
+    duration                   = "2h"
+    recommendation_policy_name = "peak"
+    use_relative_history_data  = true
+  }]
+}]
+```
 
 ## Server v1.36.4 Provider Compatibility
-
-This module targets the configuration supported by server v1.36.4 and the provider changes in [PR #44](https://github.com/cloudpilot-ai/terraform-provider-cloudpilotai/pull/44). This prepares module v0.3.0 for provider v0.7.0. Both versions are pending release; use this local module checkout and a provider build containing that PR for prerelease testing. The new `workloads` resource argument requires that provider build even when the module input is null.
 
 | Module input | Supported settings |
 | --- | --- |
